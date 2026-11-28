@@ -2,6 +2,7 @@ name: Development Build
 
 on:
   push:
+  workflow_dispatch:
 
 permissions:
   contents: read
