@@ -7,7 +7,6 @@ import android.nfc.NfcAdapter
 import android.nfc.NfcManager
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -41,18 +38,17 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -75,9 +71,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -142,7 +136,7 @@ fun CardEditorScreen(
             TopAppBar(
                 title = { Text(stringResource(if (card == null) R.string.add_card else R.string.edit_card)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.back),
@@ -151,7 +145,7 @@ fun CardEditorScreen(
                 },
                 actions = {
                     if (card != null) {
-                        IconButton(onClick = { confirmingDelete = true }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(onClick = { confirmingDelete = true }) {
                             Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.delete_card))
                         }
                     }
@@ -160,7 +154,6 @@ fun CardEditorScreen(
             )
         },
         bottomBar = {
-            val height = ButtonDefaults.MediumContainerHeight
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -170,18 +163,13 @@ fun CardEditorScreen(
             ) {
                 Button(
                     onClick = { uid?.let { onSave(name.text.toString().trim(), it) } },
-                    shapes = ButtonDefaults.shapesFor(height),
                     modifier = Modifier
                         .widthIn(max = FormMaxWidth)
                         .fillMaxWidth()
-                        .heightIn(min = height),
+                        .height(48.dp),
                     enabled = name.text.isNotBlank() && uid != null,
-                    contentPadding = ButtonDefaults.contentPaddingFor(height),
                 ) {
-                    Text(
-                        text = stringResource(if (card == null) R.string.add_card else R.string.save),
-                        style = ButtonDefaults.textStyleFor(height),
-                    )
+                    Text(text = stringResource(if (card == null) R.string.add_card else R.string.save))
                 }
             }
         },
@@ -196,7 +184,7 @@ fun CardEditorScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = FormMaxWidth)) {
-                TextField(
+                OutlinedTextField(
                     state = name,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.name)) },
@@ -206,8 +194,6 @@ fun CardEditorScreen(
                         imeAction = ImeAction.Done,
                     ),
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = TextFieldDefaults.tonalColors(),
                 )
 
                 Spacer(Modifier.height(24.dp))
@@ -220,7 +206,7 @@ fun CardEditorScreen(
                 )
 
                 Spacer(Modifier.height(8.dp))
-                TextField(
+                OutlinedTextField(
                     state = typedUid,
                     modifier = Modifier.fillMaxWidth(),
                     readOnly = !uidShown,
@@ -235,7 +221,6 @@ fun CardEditorScreen(
                                         uidShown = true
                                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                     },
-                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         painterResource(R.drawable.ic_dice),
@@ -249,7 +234,6 @@ fun CardEditorScreen(
                                     if (uidShown && uidFocused) focusManager.clearFocus()
                                     uidShown = !uidShown
                                 },
-                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     painterResource(if (uidShown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
@@ -270,8 +254,6 @@ fun CardEditorScreen(
                         imeAction = ImeAction.Done,
                     ),
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = TextFieldDefaults.tonalColors(),
                     interactionSource = uidInteraction,
                 )
 
@@ -281,7 +263,6 @@ fun CardEditorScreen(
                         scanError = null
                         scanning = true
                     },
-                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
@@ -311,14 +292,13 @@ fun CardEditorScreen(
                         confirmingDelete = false
                         onDelete()
                     },
-                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Text(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingDelete = false }, shapes = ButtonDefaults.shapes()) {
+                TextButton(onClick = { confirmingDelete = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -326,30 +306,18 @@ fun CardEditorScreen(
     }
 }
 
-/** A connected button group for the UID size, which sets how many digits the UID field takes. */
+/** A standard segmented control for the UID size, which sets how many digits the UID field takes. */
 @Composable
 private fun UidSizeChoice(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         UidSizes.forEachIndexed { index, size ->
-            ToggleButton(
-                checked = size == selected,
-                onCheckedChange = { onSelect(size) },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    UidSizes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+            SegmentedButton(
+                selected = size == selected,
+                onClick = { onSelect(size) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = UidSizes.size),
             ) {
                 Text(pluralStringResource(R.plurals.bytes, size, size), maxLines = 1)
             }
@@ -378,7 +346,7 @@ private fun ScanDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
         },

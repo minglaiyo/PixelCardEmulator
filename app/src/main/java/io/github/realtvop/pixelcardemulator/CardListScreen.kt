@@ -1,19 +1,5 @@
 package io.github.realtvop.pixelcardemulator
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.animateTo
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,31 +9,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -55,23 +33,14 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,8 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
-import kotlin.math.roundToInt
 
 /** Opened from the overflow menu so that people can star the project. */
 private const val GitHubRepoUrl = "https://github.com/realtvop/PixelCardEmulator"
@@ -109,23 +76,17 @@ fun CardListScreen(
     updateVersion: String? = null,
     onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
+    onDelete: (String) -> Unit = {},
+    onAddToHomeScreen: (SavedCard) -> Unit = {},
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    // The card whose swipe menu is open. Held here so that opening one closes any other.
-    var swipedCardId by remember { mutableStateOf<String?>(null) }
     var appMenuOpen by remember { mutableStateOf(false) }
     var languageDialogOpen by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    // The banner stays composed while it animates away, after updateVersion has gone back to null.
-    var shownUpdateVersion by remember { mutableStateOf(updateVersion.orEmpty()) }
-    if (updateVersion != null) shownUpdateVersion = updateVersion
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Column {
-                // The large title that shrinks on scroll, like the stock settings app.
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text(stringResource(R.string.cards)) },
                     actions = {
                         if (managementEnabled) {
@@ -209,14 +170,13 @@ fun CardListScreen(
                             }
                         }
                     },
-                    scrollBehavior = scrollBehavior,
                 )
-                AnimatedVisibility(visible = showPermissionBanner) {
+                if (showPermissionBanner) {
                     PermissionBanner(onClick = onPermissionBannerClick)
                 }
-                AnimatedVisibility(visible = updateVersion != null) {
+                if (updateVersion != null) {
                     UpdateBanner(
-                        version = shownUpdateVersion,
+                        version = updateVersion,
                         onDownload = { uriHandler.openUri(LatestReleaseUrl) },
                         onSkip = onSkipUpdate,
                     )
@@ -236,18 +196,17 @@ fun CardListScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // The current emulation state, spotlighted the way stock apps feature one card.
-            EmulationStatusCard(
+            // The current emulation state, as one standard list row.
+            EmulationStatusRow(
                 activeCard = cards.find { it.id == activeId },
                 busy = busyCardId != null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
             if (cards.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -259,13 +218,12 @@ fun CardListScreen(
                     )
                 }
             } else {
-                // One column on a phone, more on unfolded or landscape screens.
-                LazyVerticalGrid(
-                    modifier = Modifier.fillMaxSize(),
-                    columns = GridCells.Adaptive(minSize = 320.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
                     items(cards, key = { it.id }) { card ->
                         CardRow(
@@ -273,15 +231,12 @@ fun CardListScreen(
                             active = card.id == activeId,
                             busy = card.id == busyCardId,
                             isDefault = card.id == defaultId,
-                            swipeMenuOpen = card.id == swipedCardId,
-                            onSwipeMenuOpenChange = { open ->
-                                if (open) swipedCardId = card.id else if (swipedCardId == card.id) swipedCardId = null
-                            },
                             onToggleActive = { onToggleActive(card.id) },
                             onToggleDefault = { onToggleDefault(card.id) },
                             onEdit = { onEditCard(card.id) },
-                            swipeActionsEnabled = managementEnabled,
-                            modifier = Modifier.animateItem(),
+                            onDelete = { onDelete(card.id) },
+                            onAddToHomeScreen = { onAddToHomeScreen(card) },
+                            rowMenuEnabled = managementEnabled,
                         )
                     }
                 }
@@ -303,72 +258,33 @@ fun CardListScreen(
 
 /** The emulation state at a glance: which card is live, or that nothing is emulated right now. */
 @Composable
-private fun EmulationStatusCard(
+private fun EmulationStatusRow(
     activeCard: SavedCard?,
     busy: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val container by animateColorAsState(
-        if (activeCard != null) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
-        effects,
-        label = "statusContainer",
-    )
-    val content by animateColorAsState(
-        if (activeCard != null) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-        effects,
-        label = "statusContent",
-    )
-    val badgeContainer by animateColorAsState(
-        if (activeCard != null) colorScheme.primary else colorScheme.surfaceContainerHighest,
-        effects,
-        label = "statusBadge",
-    )
-    val badgeContent by animateColorAsState(
-        if (activeCard != null) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-        effects,
-        label = "statusBadgeContent",
-    )
-
-    Row(
-        modifier = modifier
-            .background(container, MaterialTheme.shapes.extraLarge)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(badgeContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = badgeContent,
-                )
-            } else {
-                Icon(painterResource(R.drawable.ic_contactless), contentDescription = null, tint = badgeContent)
-            }
-        }
-        Column {
+    ListItem(
+        modifier = modifier,
+        headlineContent = {
             Text(
-                text = activeCard
+                activeCard
                     ?.let { stringResource(R.string.emulation_on, it.name) }
                     ?: stringResource(R.string.emulation_off),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (activeCard != null) colorScheme.onPrimaryContainer else colorScheme.onSurface,
             )
-            Text(
-                text = stringResource(R.string.emulation_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = content,
-            )
-        }
-    }
+        },
+        supportingContent = { Text(stringResource(R.string.emulation_hint)) },
+        leadingContent = {
+            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null)
+        },
+        trailingContent = {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 3.dp,
+                )
+            }
+        },
+    )
 }
 
 @Composable
@@ -456,17 +372,10 @@ private fun LanguageDialog(
     )
 }
 
-private enum class SwipeMenu { Closed, Open }
-
-private val SwipeActionSize = 56.dp
-private val SwipeActionGap = 12.dp
-
-/** How far a swiped card gives way: its two action buttons, each with a gap before it. */
-private val SwipeMenuWidth = (SwipeActionSize + SwipeActionGap) * 2
-
 /**
- * Shows the name only; the UID stays hidden. Tap toggles active. The default toggle and Edit are
- * reached by swiping the card aside.
+ * One card as a standard list row. Tap toggles active. The default toggle, Edit, Delete and
+ * "Add to home screen" live in the overflow menu. The UID stays masked: only the first and last
+ * byte are shown, and the default card shows its "Default" marker instead.
  */
 @Composable
 private fun CardRow(
@@ -474,179 +383,108 @@ private fun CardRow(
     active: Boolean,
     busy: Boolean,
     isDefault: Boolean,
-    swipeMenuOpen: Boolean,
-    onSwipeMenuOpenChange: (Boolean) -> Unit,
     onToggleActive: () -> Unit,
     onToggleDefault: () -> Unit,
     onEdit: () -> Unit,
-    swipeActionsEnabled: Boolean,
+    onDelete: () -> Unit,
+    onAddToHomeScreen: () -> Unit,
+    rowMenuEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val colorScheme = MaterialTheme.colorScheme
+    var menuOpen by remember { mutableStateOf(false) }
 
-    val swipeWidthPx = with(LocalDensity.current) { SwipeMenuWidth.toPx() }
-    val swipe = remember(swipeWidthPx) {
-        AnchoredDraggableState(
-            initialValue = SwipeMenu.Closed,
-            anchors = DraggableAnchors {
-                SwipeMenu.Closed at 0f
-                SwipeMenu.Open at -swipeWidthPx
-            },
-        )
-    }
-    val swiped by remember(swipe, swipeActionsEnabled) {
-        derivedStateOf { swipeActionsEnabled && -swipe.offset >= 1f }
-    }
-    // Report where a swipe settles, and close again when told to (another card opened, or a tap).
-    if (swipeActionsEnabled) {
-        LaunchedEffect(swipe.settledValue) { onSwipeMenuOpenChange(swipe.settledValue == SwipeMenu.Open) }
-        LaunchedEffect(swipeMenuOpen) { if (!swipeMenuOpen) swipe.animateTo(SwipeMenu.Closed) }
-    }
-
-    Box(
-        if (swipeActionsEnabled) {
-            modifier.anchoredDraggable(
-                state = swipe,
-                orientation = Orientation.Horizontal,
-                flingBehavior = AnchoredDraggableDefaults.flingBehavior(
-                    state = swipe,
-                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                ),
+    ListItem(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectable(
+                selected = active,
+                onClick = onToggleActive,
+                role = Role.RadioButton,
+            ),
+        headlineContent = {
+            Text(
+                text = card.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else {
-            modifier
         },
-    ) {
-        // Only composed while swiped, so the actions are never reachable underneath a closed card.
-        if (swiped) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .graphicsLayer {
-                        // Grows into the space the card gives up.
-                        val progress = (-swipe.offset / swipeWidthPx).coerceIn(0f, 1f)
-                        alpha = progress
-                        scaleX = 0.5f + progress / 2
-                        scaleY = 0.5f + progress / 2
-                    },
-                horizontalArrangement = Arrangement.spacedBy(SwipeActionGap),
-            ) {
-                FilledTonalIconToggleButton(
-                    checked = isDefault,
-                    onCheckedChange = {
-                        onToggleDefault()
-                        onSwipeMenuOpenChange(false)
-                    },
-                    shapes = IconButtonDefaults.toggleableShapes(),
-                    modifier = Modifier.size(SwipeActionSize),
-                ) {
-                    Icon(Icons.Rounded.Star, contentDescription = stringResource(R.string.default_card))
-                }
-                FilledTonalIconButton(
-                    onClick = {
-                        onSwipeMenuOpenChange(false)
-                        onEdit()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(SwipeActionSize),
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit))
-                }
+        supportingContent = {
+            if (isDefault) {
+                Text(stringResource(R.string.default_card))
+            } else {
+                Text(maskedUid(card.uid))
             }
-        }
-
-        ListItem(
-            checked = active,
-            onCheckedChange = { nowActive ->
-                if (swipeMenuOpen) {
-                    // A tap on a swiped card only puts it back.
-                    onSwipeMenuOpenChange(false)
-                } else {
-                    haptics.performHapticFeedback(
-                        if (!swipeActionsEnabled || nowActive) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                    )
-                    onToggleActive()
-                }
-            },
-            modifier = Modifier
-                // Swiping squeezes the card from its end edge rather than sliding it out of the row.
-                .layout { measurable, constraints ->
-                    val given = if (swipeActionsEnabled) {
-                        (-swipe.offset).roundToInt().coerceIn(0, constraints.maxWidth)
-                    } else {
-                        0
-                    }
-                    val placeable = measurable.measure(constraints.offset(horizontal = -given))
-                    layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
-                }
-                // Tall enough that showing or hiding the "Default" line never changes the row height.
-                .heightIn(min = 88.dp),
-            leadingContent = { CardBadge(active) },
-            supportingContent = {
-                AnimatedVisibility(isDefault) { Text(stringResource(R.string.default_card)) }
-            },
-            trailingContent = {
+        },
+        leadingContent = {
+            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null)
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (busy) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         strokeWidth = 3.dp,
                     )
                 } else {
-                    AnimatedVisibility(active, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        Text(stringResource(R.string.active), style = MaterialTheme.typography.labelLarge)
+                    RadioButton(selected = active, onClick = null)
+                }
+                if (rowMenuEnabled) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.default_card)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onToggleDefault()
+                                },
+                                trailingIcon = {
+                                    if (isDefault) {
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = stringResource(R.string.enabled),
+                                        )
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.edit)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onEdit()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete_card)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onDelete()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_to_home_screen)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onAddToHomeScreen()
+                                },
+                            )
+                        }
                     }
                 }
-            },
-            verticalAlignment = Alignment.CenterVertically,
-            // The active card also rounds into a pill, so the state never depends on color alone.
-            shapes = ListItemDefaults.shapes(
-                shape = MaterialTheme.shapes.extraLarge,
-                selectedShape = MaterialTheme.shapes.extraExtraLarge,
-                pressedShape = MaterialTheme.shapes.large,
-            ),
-            colors = ListItemDefaults.colors(
-                containerColor = colorScheme.surfaceContainer,
-                selectedContainerColor = colorScheme.primaryContainer,
-                selectedContentColor = colorScheme.onPrimaryContainer,
-                selectedSupportingContentColor = colorScheme.onPrimaryContainer,
-                selectedTrailingContentColor = colorScheme.onPrimaryContainer,
-            ),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        ) {
-            Text(
-                text = card.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+            }
+        },
+    )
 }
 
-@Composable
-private fun CardBadge(active: Boolean) {
-    val colorScheme = MaterialTheme.colorScheme
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val container by animateColorAsState(
-        if (active) colorScheme.primary else colorScheme.surfaceContainerHighest,
-        effects,
-        label = "badgeContainer",
-    )
-    val content by animateColorAsState(
-        if (active) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-        effects,
-        label = "badgeContent",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .background(container, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_contactless), contentDescription = null, tint = content)
-    }
+/** Shows the first and last byte of a UID, masking the middle, so the value stays private in the list. */
+private fun maskedUid(uid: String): String {
+    val bytes = uid.chunked(2)
+    if (bytes.size <= 2) return bytes.joinToString(" ") { "••" }
+    return bytes.mapIndexed { index, byte ->
+        if (index == 0 || index == bytes.lastIndex) byte else "••"
+    }.joinToString(" ")
 }
 
 @PreviewLightDark

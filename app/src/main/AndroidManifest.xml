@@ -64,6 +64,9 @@
                 <action android:name="com.android.nfc_extras.action.RF_FIELD_OFF_DETECTED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".CardShortcutReceiver"
+            android:exported="false" />
         <service
             android:name=".WirelessDebuggingService"
             android:exported="false"

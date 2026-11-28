@@ -1,15 +1,9 @@
 package io.github.realtvop.pixelcardemulator
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.nfc.NfcAdapter
 import android.nfc.NfcManager
 import android.os.Handler
 import android.os.Looper
@@ -133,38 +127,10 @@ class EmulationTileService : TileService() {
 
     /** The tile has no UI to show errors in, so failures surface as a notification instead. */
     private fun reportError(message: String) {
-        val context = applicationContext
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                ErrorChannelId,
-                getString(R.string.tile_notification_channel),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = getString(R.string.tile_notification_channel_description) },
-        )
-        if (!manager.areNotificationsEnabled()) return
-
-        val openApp = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notification = Notification.Builder(context, ErrorChannelId)
-            .setSmallIcon(R.drawable.ic_contactless)
-            .setContentTitle(getString(R.string.tile_error_title))
-            .setContentText(message)
-            .setStyle(Notification.BigTextStyle().bigText(message))
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .build()
-        runCatching { manager.notify(ErrorNotificationId, notification) }
+        reportEmulationError(applicationContext, message)
     }
 
     companion object {
-        private const val ErrorChannelId = "emulation_tile_errors"
-        private const val ErrorNotificationId = 1
-
         /** Asks the system to re-read the tile state, e.g. after the app switched cards itself. */
         fun requestUpdate(context: Context) {
             runCatching {

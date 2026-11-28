@@ -150,6 +150,7 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleDefault(id: String) {
         defaultId = if (defaultId == id) null else id
         store.saveDefaultCardId(defaultId)
+        CardShortcuts.refresh(getApplication())
     }
 
     fun toggleForceRaw() {
@@ -174,12 +175,14 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
     fun add(name: String, uid: String) {
         cards = cards + SavedCard(name, uid)
         store.saveCards(cards)
+        CardShortcuts.refresh(getApplication())
     }
 
     fun update(id: String, name: String, uid: String) {
         val previous = cards.find { it.id == id }
         cards = cards.map { if (it.id == id) it.copy(name = name, uid = uid) else it }
         store.saveCards(cards)
+        CardShortcuts.refresh(getApplication())
         if (activeId == id && !emulatorUiState.busy) {
             cards.find { it.id == id }?.let { runAction(PendingAction.Activate(it, previous)) }
         }
@@ -269,6 +272,7 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
             store.saveDefaultCardId(null)
         }
         store.saveCards(cards)
+        CardShortcuts.refresh(getApplication())
     }
 
     private fun runAction(action: PendingAction) {

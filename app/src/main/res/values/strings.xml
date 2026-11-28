@@ -139,6 +139,12 @@
     <string name="tile_notification_channel">Card emulator tile</string>
     <string name="tile_notification_channel_description">Errors from the quick settings tile</string>
 
+    <!-- Launcher shortcuts: activate a card without opening the app -->
+    <string name="add_to_home_screen">Add to home screen</string>
+    <string name="shortcut_not_supported">This launcher doesn’t support pinned shortcuts</string>
+    <string name="shortcut_activated">Activated: %1$s</string>
+    <string name="shortcut_emulation_stopped">Emulation stopped</string>
+
     <!-- Status card at the top of the card list -->
     <string name="emulation_on">Emulating %1$s</string>
     <string name="emulation_off">Emulation off</string>
