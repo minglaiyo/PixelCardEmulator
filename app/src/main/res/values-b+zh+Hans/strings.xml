@@ -135,6 +135,12 @@
     <string name="tile_notification_channel">卡片模拟快捷开关</string>
     <string name="tile_notification_channel_description">来自控制中心快捷开关的错误提示</string>
 
+    <!-- 启动器快捷方式：不打开应用，直接激活一张卡 -->
+    <string name="add_to_home_screen">添加到桌面</string>
+    <string name="shortcut_not_supported">当前启动器不支持添加桌面快捷方式</string>
+    <string name="shortcut_activated">已激活：%1$s</string>
+    <string name="shortcut_emulation_stopped">已停止模拟</string>
+
     <!-- 卡片列表顶部的状态卡片 -->
     <string name="emulation_on">正在模拟 %1$s</string>
     <string name="emulation_off">模拟未启用</string>
