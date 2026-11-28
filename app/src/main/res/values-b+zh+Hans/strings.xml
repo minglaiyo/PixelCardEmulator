@@ -3,10 +3,11 @@
 
     <!-- Card list -->
     <string name="cards">卡片</string>
-    <string name="all_cards">全部卡片</string>
     <string name="add_card">添加卡片</string>
     <string name="active">已激活</string>
     <string name="default_card">默认</string>
+    <string name="set_as_default">设为默认</string>
+    <string name="unset_default">取消默认</string>
     <string name="edit">编辑</string>
     <string name="card_tip">点按 + 添加卡片</string>
 
