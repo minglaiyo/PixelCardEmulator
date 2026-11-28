@@ -48,16 +48,16 @@ android {
 
     defaultConfig {
         applicationId = "io.github.realtvop.pixelcardemulator"
-        // Dynamic color needs Android 12, so the theme has no static fallback palette.
-        minSdk = 35
+        // Android 13 through 17; dynamic color needs Android 12, so the theme needs no fallback palette.
+        minSdk = 33
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.2.1"
 
-        // 64-bit only: every bundled native library (Conscrypt) is filtered down to the two
-        // 64-bit ABIs, so no 32-bit device can install the APK.
+        // arm64-v8a only: every bundled native library (Conscrypt) is filtered down to the one
+        // 64-bit ARM ABI, so nothing else can run the app.
         ndk {
-            abiFilters += setOf("arm64-v8a", "x86_64")
+            abiFilters += setOf("arm64-v8a")
         }
 
         buildConfigField("boolean", "GITHUB_UPDATE_CHECK", githubUpdateCheck.toString())

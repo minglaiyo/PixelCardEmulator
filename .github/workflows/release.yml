@@ -46,6 +46,17 @@ jobs:
           ./gradlew --no-daemon --stacktrace -PgithubUpdateCheck=true assembleRelease
           test -f app/build/outputs/apk/release/app-release.apk
 
+      - name: Verify the APK is arm64-v8a only
+        run: |
+          apk="app/build/outputs/apk/release/app-release.apk"
+          echo "Native libraries packaged in the APK:"
+          unzip -l "$apk" | grep -oE 'lib/[^/]+/' | sort | uniq -c
+          if unzip -l "$apk" | grep -oE 'lib/[^/]+/' | grep -vqE '^lib/arm64-v8a/$'; then
+            echo "::error::The APK contains native libraries outside lib/arm64-v8a/."
+            exit 1
+          fi
+          echo "OK: arm64-v8a only."
+
       - name: Publish GitHub release with the signed APK
         env:
           GH_TOKEN: ${{ github.token }}
