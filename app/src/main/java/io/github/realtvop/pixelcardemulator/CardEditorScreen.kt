@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -184,6 +186,24 @@ fun CardEditorScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = FormMaxWidth)) {
+                FilledTonalButton(
+                    onClick = {
+                        scanError = null
+                        scanning = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_contactless),
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.scan_card))
+                }
+                Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     state = name,
                     modifier = Modifier.fillMaxWidth(),
@@ -257,22 +277,6 @@ fun CardEditorScreen(
                     interactionSource = uidInteraction,
                 )
 
-                Spacer(Modifier.height(16.dp))
-                FilledTonalButton(
-                    onClick = {
-                        scanError = null
-                        scanning = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_contactless),
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                    )
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.scan_card))
-                }
             }
         }
     }
@@ -282,28 +286,36 @@ fun CardEditorScreen(
     }
 
     if (card != null && confirmingDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmingDelete = false },
-            title = { Text(stringResource(R.string.delete_card_title, card.name)) },
-            text = { Text(stringResource(R.string.delete_card_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmingDelete = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.delete))
-                }
+        DeleteCardDialog(
+            name = card.name,
+            onConfirm = {
+                confirmingDelete = false
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmingDelete = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+            onDismiss = { confirmingDelete = false },
         )
     }
+}
+
+/** Shared by the editor and the card list, so deleting always asks first. */
+@Composable
+internal fun DeleteCardDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_card_title, name)) },
+        text = { Text(stringResource(R.string.delete_card_message)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** A standard segmented control for the UID size, which sets how many digits the UID field takes. */
@@ -336,14 +348,23 @@ private fun ScanDialog(
         icon = { Icon(painterResource(R.drawable.ic_contactless), contentDescription = null) },
         title = { Text(stringResource(R.string.scan_card)) },
         text = {
-            Text(
-                text = error ?: stringResource(R.string.scan_instruction),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                color = if (error == null) Color.Unspecified else MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = error ?: stringResource(R.string.scan_instruction),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (error == null) Color.Unspecified else MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                if (error == null) {
+                    Spacer(Modifier.height(24.dp))
+                    CircularProgressIndicator()
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {

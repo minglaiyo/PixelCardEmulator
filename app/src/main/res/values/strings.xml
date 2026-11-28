@@ -3,10 +3,11 @@
 
     <!-- Card list -->
     <string name="cards">Cards</string>
-    <string name="all_cards">All cards</string>
     <string name="add_card">Add card</string>
     <string name="active">Active</string>
     <string name="default_card">Default</string>
+    <string name="set_as_default">Set as default</string>
+    <string name="unset_default">Remove as default</string>
     <string name="edit">Edit</string>
     <string name="card_tip">Tap + to add a card</string>
 

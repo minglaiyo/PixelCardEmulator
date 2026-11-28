@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,72 +15,77 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /** Opened from the overflow menu so that people can star the project. */
 private const val GitHubRepoUrl = "https://github.com/realtvop/PixelCardEmulator"
 
-/** A real payment card is 85.6 x 53.98 mm, a 1.586 aspect ratio. */
-private val CardAspectRatio = 1.586f
+/** Corners of the grouped list: large on the outside of the group, small between rows. */
+private val GroupOuterCorner = 20.dp
+private val GroupInnerCorner = 4.dp
 
-/** Wallet card corner radius. */
-private val WalletCardCornerRadius = 16.dp
-
-/** Side inset of the carousel, so the next card peeks in at the edge. */
-private val CarouselSidePadding = 32.dp
-
-/** Gap between two cards in the carousel. */
-private val CarouselPageSpacing = 12.dp
+/** Keeps rows readable on unfolded and landscape screens. */
+private val ListMaxWidth = 640.dp
 
 @Composable
 fun CardListScreen(
@@ -113,7 +117,19 @@ fun CardListScreen(
     var languageDialogOpen by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
+    var menuCardId by remember { mutableStateOf<String?>(null) }
+    var deleteCardId by rememberSaveable { mutableStateOf<String?>(null) }
+
     Scaffold(
+        floatingActionButton = {
+            if (managementEnabled && cards.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddCard,
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.add_card)) },
+                )
+            }
+        },
         topBar = {
             Column {
                 TopAppBar(
@@ -218,6 +234,7 @@ fun CardListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (cards.isEmpty()) {
                 EmptyWalletState(
@@ -226,61 +243,77 @@ fun CardListScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                // The wallet carousel stays pinned at the top; the full list scrolls beneath it.
-                WalletCarousel(
-                    cards = cards,
-                    activeId = activeId,
-                    busyCardId = busyCardId,
-                    defaultId = defaultId,
-                    onToggleActive = onToggleActive,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (managementEnabled) {
-                    FilledTonalButton(
-                        onClick = onAddCard,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                        )
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.add_card))
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.all_cards),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
-                )
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .selectableGroup(),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                        .widthIn(max = ListMaxWidth)
+                        .fillMaxSize(),
+                    // Bottom room so the add button never covers the last row's menu.
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = if (managementEnabled) 96.dp else 16.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items(cards, key = { it.id }) { card ->
+                    item(key = "status") {
+                        val activeName = cards.find { it.id == activeId }?.name
+                        Text(
+                            text = activeName
+                                ?.let { stringResource(R.string.emulation_on, it) }
+                                ?: stringResource(R.string.emulation_off),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (activeName != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 10.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                        val top = if (index == 0) GroupOuterCorner else GroupInnerCorner
+                        val bottom = if (index == cards.lastIndex) GroupOuterCorner else GroupInnerCorner
                         CardRow(
                             card = card,
                             active = card.id == activeId,
                             busy = card.id == busyCardId,
                             isDefault = card.id == defaultId,
                             onToggleActive = { onToggleActive(card.id) },
-                            onToggleDefault = { onToggleDefault(card.id) },
-                            onEdit = { onEditCard(card.id) },
-                            onDelete = { onDelete(card.id) },
-                            onAddToHomeScreen = { onAddToHomeScreen(card) },
-                            rowMenuEnabled = managementEnabled,
+                            onOpenMenu = { menuCardId = card.id },
+                            managementEnabled = managementEnabled,
+                            modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
                         )
                     }
                 }
             }
+        }
+    }
+
+    if (managementEnabled) {
+        cards.find { it.id == menuCardId }?.let { card ->
+            CardActionsSheet(
+                card = card,
+                isDefault = card.id == defaultId,
+                onDismiss = { menuCardId = null },
+                onToggleDefault = { onToggleDefault(card.id) },
+                onEdit = { onEditCard(card.id) },
+                onAddToHomeScreen = { onAddToHomeScreen(card) },
+                onDelete = { deleteCardId = card.id },
+            )
+        }
+        cards.find { it.id == deleteCardId }?.let { card ->
+            DeleteCardDialog(
+                name = card.name,
+                onConfirm = {
+                    deleteCardId = null
+                    onDelete(card.id)
+                },
+                onDismiss = { deleteCardId = null },
+            )
         }
     }
 
@@ -296,204 +329,7 @@ fun CardListScreen(
     }
 }
 
-/**
- * Google Wallet style card carousel: the current card is centered and large, the next card
- * peeks in at the edge. Swiping only browses — activation is a hardware operation, so it
- * never happens from a swipe. Tapping the centered card toggles it; tapping a neighbour
- * brings that card into the center.
- */
-@Composable
-private fun WalletCarousel(
-    cards: List<SavedCard>,
-    activeId: String?,
-    busyCardId: String?,
-    defaultId: String?,
-    onToggleActive: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val activeIndex = cards.indexOfFirst { it.id == activeId }
-    val defaultIndex = cards.indexOfFirst { it.id == defaultId }
-    val initialPage = when {
-        activeIndex >= 0 -> activeIndex
-        defaultIndex >= 0 -> defaultIndex
-        else -> 0
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { cards.size })
-    val scope = rememberCoroutineScope()
-
-    // Follow the active card when it changes elsewhere (list row, tile, picker).
-    LaunchedEffect(activeId) {
-        if (activeIndex >= 0 && activeIndex != pagerState.currentPage) {
-            pagerState.animateScrollToPage(activeIndex)
-        }
-    }
-    // A delete can leave the pager past the last page; pull it back.
-    LaunchedEffect(cards.size) {
-        if (cards.isNotEmpty() && pagerState.currentPage >= cards.size) {
-            pagerState.scrollToPage(cards.size - 1)
-        }
-    }
-
-    Column(modifier = modifier) {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = CarouselSidePadding),
-            pageSpacing = CarouselPageSpacing,
-            modifier = Modifier.fillMaxWidth(),
-        ) { page ->
-            val card = cards[page]
-            WalletCardFace(
-                card = card,
-                active = card.id == activeId,
-                busy = card.id == busyCardId,
-                isDefault = card.id == defaultId,
-                onClick = {
-                    if (page == pagerState.currentPage) {
-                        onToggleActive(card.id)
-                    } else {
-                        scope.launch { pagerState.animateScrollToPage(page) }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        // Page indicator dots.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(cards.size) { index ->
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(if (index == pagerState.currentPage) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index == pagerState.currentPage) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        ),
-                )
-            }
-        }
-        // Which card is live right now; the pager itself only browses.
-        val activeCard = cards.find { it.id == activeId }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (busyCardId != null) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                text = activeCard
-                    ?.let { stringResource(R.string.emulation_on, it.name) }
-                    ?: stringResource(R.string.emulation_off),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-/** One card as a wallet card face: name large, masked UID below, NFC icon and badges on top. */
-@Composable
-private fun WalletCardFace(
-    card: SavedCard,
-    active: Boolean,
-    busy: Boolean,
-    isDefault: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .aspectRatio(CardAspectRatio)
-            .clip(RoundedCornerShape(WalletCardCornerRadius))
-            .background(if (active) colorScheme.primaryContainer else colorScheme.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(20.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_contactless),
-                    contentDescription = null,
-                    tint = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = if (active) colorScheme.onPrimaryContainer else colorScheme.primary,
-                        )
-                    }
-                    if (isDefault) {
-                        Icon(
-                            Icons.Rounded.Star,
-                            contentDescription = stringResource(R.string.default_card),
-                            tint = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    if (active) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = stringResource(R.string.active),
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-            Column {
-                Text(
-                    text = card.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = maskedUid(card.uid),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** No cards yet: an empty wallet card slot, the existing tip, and the add button. */
+/** No cards yet: the tip and, outside the lock-screen picker, the add button. */
 @Composable
 private fun EmptyWalletState(
     onAddCard: () -> Unit,
@@ -501,27 +337,17 @@ private fun EmptyWalletState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+        modifier = modifier.padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(CardAspectRatio)
-                .clip(RoundedCornerShape(WalletCardCornerRadius))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .then(if (managementEnabled) Modifier.clickable(onClick = onAddCard) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_contactless),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(48.dp),
-            )
-        }
-        Spacer(Modifier.height(24.dp))
+        Icon(
+            painterResource(R.drawable.ic_contactless),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.card_tip),
             style = MaterialTheme.typography.bodyLarge,
@@ -529,11 +355,8 @@ private fun EmptyWalletState(
             textAlign = TextAlign.Center,
         )
         if (managementEnabled) {
-            Spacer(Modifier.height(16.dp))
-            FilledTonalButton(
-                onClick = onAddCard,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onAddCard) {
                 Icon(
                     Icons.Rounded.Add,
                     contentDescription = null,
@@ -632,9 +455,8 @@ private fun LanguageDialog(
 }
 
 /**
- * One card as a standard list row. Tap toggles active. The default toggle, Edit, Delete and
- * "Add to home screen" live in the overflow menu. The UID stays masked: only the first and last
- * byte are shown, and the default card shows its "Default" marker instead.
+ * One card in the grouped list. In the app, tapping the row turns emulation of that card on or
+ * off, so it shows a switch. The lock-screen picker can only select, so it shows a check mark.
  */
 @Composable
 private fun CardRow(
@@ -643,98 +465,150 @@ private fun CardRow(
     busy: Boolean,
     isDefault: Boolean,
     onToggleActive: () -> Unit,
-    onToggleDefault: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    onAddToHomeScreen: () -> Unit,
-    rowMenuEnabled: Boolean,
+    onOpenMenu: () -> Unit,
+    managementEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-
-    ListItem(
+    val colors = MaterialTheme.colorScheme
+    val content = if (active) colors.onSecondaryContainer else colors.onSurface
+    val secondary = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .selectable(
-                selected = active,
-                onClick = onToggleActive,
-                role = Role.RadioButton,
-            ),
-        headlineContent = {
-            Text(
-                text = card.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            if (isDefault) {
-                Text(stringResource(R.string.default_card))
-            } else {
-                Text(maskedUid(card.uid))
-            }
-        },
-        leadingContent = {
-            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null)
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 3.dp,
+            .background(if (active) colors.secondaryContainer else colors.surfaceContainer),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The menu button sits outside this area, so it is a separate target for touch and TalkBack.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (managementEnabled) {
+                        Modifier.toggleable(value = active, role = Role.Switch, onValueChange = { onToggleActive() })
+                    } else {
+                        Modifier.selectable(selected = active, role = Role.RadioButton, onClick = onToggleActive)
+                    },
+                )
+                .heightIn(min = 72.dp)
+                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null, tint = secondary)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = card.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = maskedUid(card.uid),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = secondary,
+                )
+                if (isDefault) {
+                    Text(
+                        text = stringResource(R.string.default_card),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (active) content else colors.primary,
                     )
-                } else {
-                    RadioButton(selected = active, onClick = null)
-                }
-                if (rowMenuEnabled) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.default_card)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onToggleDefault()
-                                },
-                                trailingIcon = {
-                                    if (isDefault) {
-                                        Icon(
-                                            Icons.Rounded.Check,
-                                            contentDescription = stringResource(R.string.enabled),
-                                        )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.edit)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onEdit()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete_card)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onDelete()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.add_to_home_screen)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onAddToHomeScreen()
-                                },
-                            )
-                        }
-                    }
                 }
             }
-        },
-    )
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+                when {
+                    busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    managementEnabled -> Switch(checked = active, onCheckedChange = null)
+                    active -> Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.active), tint = content)
+                }
+            }
+        }
+        if (managementEnabled) {
+            IconButton(onClick = onOpenMenu, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    tint = secondary,
+                )
+            }
+        }
+    }
+}
+
+/** Everything that can be done with one card, besides switching it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CardActionsSheet(
+    card: SavedCard,
+    isDefault: Boolean,
+    onDismiss: () -> Unit,
+    onToggleDefault: () -> Unit,
+    onEdit: () -> Unit,
+    onAddToHomeScreen: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    card.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    maskedUid(card.uid),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 8.dp))
+            fun then(action: () -> Unit): () -> Unit = {
+                onDismiss()
+                action()
+            }
+            SheetAction(
+                icon = Icons.Rounded.Star,
+                label = stringResource(if (isDefault) R.string.unset_default else R.string.set_as_default),
+                onClick = then(onToggleDefault),
+            )
+            SheetAction(Icons.Rounded.Edit, stringResource(R.string.edit), then(onEdit))
+            SheetAction(Icons.Rounded.Home, stringResource(R.string.add_to_home_screen), then(onAddToHomeScreen))
+            SheetAction(
+                icon = Icons.Rounded.Delete,
+                label = stringResource(R.string.delete_card),
+                onClick = then(onDelete),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Spacer(Modifier.width(16.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
 }
 
 /** Shows the first and last byte of a UID, masking the middle, so the value stays private in the list. */
