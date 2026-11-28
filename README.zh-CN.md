@@ -90,7 +90,7 @@ F-Droid 的商店文案、更新日志和模拟器截图已放在 [`fastlane/met
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-推送例如 `v0.1` 的 tag 后，workflow 会构建带签名 APK，并创建附带 APK 的 GitHub Draft Release。workflow 会以 `-PgithubUpdateCheck=true` 构建，从而开启应用内更新横幅。只有正式发布后的 Release 才会被提示（草稿和预发布会被跳过），且 tag 须为 `v0.1.2` 这类纯版本号。每次 push commit 也会触发 **Development Build**，生成未签名 debug APK 作为 Actions artifact，但不会发布 Release。
+推送例如 `v0.1` 的 tag 后，workflow 会构建带签名 APK，并发布附带 APK 和 SHA-256 校验文件的 GitHub 正式 Release。workflow 会以 `-PgithubUpdateCheck=true` 构建，从而开启应用内更新横幅。只有正式发布后的 Release 才会被提示（草稿和预发布会被跳过），且 tag 须为 `v0.1.2` 这类纯版本号。每次 push commit 也会触发 **Development Build**，生成未签名 debug APK 作为 Actions artifact，但不会发布 Release。
 
 ## 许可证
 

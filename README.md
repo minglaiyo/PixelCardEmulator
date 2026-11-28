@@ -90,7 +90,7 @@ Keep `release-keystore.jks` and `keystore.properties` private. For the release w
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Push a tag such as `v0.1` to build the signed APK and create a draft GitHub release with the APK attached. The workflow builds with `-PgithubUpdateCheck=true`, which turns on the in-app update banner. The banner offers a release only once it is published (drafts and pre-releases are skipped) and only if its tag is a plain version such as `v0.1.2`. Every pushed commit also produces an unsigned debug APK in the **Development Build** workflow's Actions artifact; it is not published as a release.
+Push a tag such as `v0.1` to build the signed APK and publish a GitHub release with the APK and its SHA-256 checksum attached. The workflow builds with `-PgithubUpdateCheck=true`, which turns on the in-app update banner. The banner offers a release only once it is published (drafts and pre-releases are skipped) and only if its tag is a plain version such as `v0.1.2`. Every pushed commit also produces an unsigned debug APK in the **Development Build** workflow's Actions artifact; it is not published as a release.
 
 ## License
 

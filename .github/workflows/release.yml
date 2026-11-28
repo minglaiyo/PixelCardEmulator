@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release:
-    name: Build signed release and create draft
+    name: Build signed release APK and publish
     runs-on: ubuntu-latest
 
     steps:
@@ -21,7 +21,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           cache: gradle
 
       - name: Restore release keystore
@@ -46,21 +46,21 @@ jobs:
           ./gradlew --no-daemon --stacktrace -PgithubUpdateCheck=true assembleRelease
           test -f app/build/outputs/apk/release/app-release.apk
 
-      - name: Create or update draft GitHub release
+      - name: Publish GitHub release with the signed APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
           apk="app/build/outputs/apk/release/app-release.apk"
+          out="PixelCardEmulator-${tag#v}.apk"
 
-          if gh release view "$tag" --json isDraft -q '.isDraft' 2>/dev/null | grep -qx true; then
-            gh release upload "$tag" "$apk" --clobber
-          elif gh release view "$tag" >/dev/null 2>&1; then
-            echo "A published release already exists for $tag; refusing to replace it." >&2
-            exit 1
+          cp "$apk" "$out"
+          sha256sum "$out" > "$out.sha256"
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$out" "$out.sha256" --clobber
           else
-            gh release create "$tag" "$apk" \
-              --draft \
+            gh release create "$tag" "$out" "$out.sha256" \
               --verify-tag \
               --title "PixelCardEmulator $tag" \
               --generate-notes
