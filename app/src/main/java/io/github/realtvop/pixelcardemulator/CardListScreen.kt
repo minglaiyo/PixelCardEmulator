@@ -41,7 +41,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.HorizontalDivider
@@ -226,10 +225,7 @@ fun CardListScreen(
         },
         floatingActionButton = {
             if (managementEnabled) {
-                FloatingActionButton(
-                    onClick = onAddCard,
-                    shapes = FloatingActionButtonDefaults.shapes(),
-                ) {
+                FloatingActionButton(onClick = onAddCard) {
                     Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_card))
                 }
             }
