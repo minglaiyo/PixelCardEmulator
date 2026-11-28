@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -41,12 +40,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +56,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +111,7 @@ fun CardListScreen(
     onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // The card whose swipe menu is open. Held here so that opening one closes any other.
     var swipedCardId by remember { mutableStateOf<String?>(null) }
     var appMenuOpen by remember { mutableStateOf(false) }
@@ -124,23 +125,11 @@ fun CardListScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Column {
-                TopAppBar(
+                // The large title that shrinks on scroll, like the stock settings app.
+                LargeTopAppBar(
                     title = { Text(stringResource(R.string.cards)) },
                     actions = {
                         if (managementEnabled) {
-                            FilledTonalIconButton(
-                                onClick = onAddCard,
-                                shapes = IconButtonDefaults.shapes(),
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .size(
-                                        IconButtonDefaults.smallContainerSize(
-                                            IconButtonDefaults.IconButtonWidthOption.Wide,
-                                        ),
-                                    ),
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_card))
-                            }
                             Box {
                                 IconButton(onClick = { appMenuOpen = true }) {
                                     Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
@@ -235,46 +224,70 @@ fun CardListScreen(
                 }
             }
         },
-    ) { innerPadding ->
-        if (cards.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.card_tip),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+        floatingActionButton = {
+            if (managementEnabled) {
+                FloatingActionButton(
+                    onClick = onAddCard,
+                    shapes = FloatingActionButtonDefaults.shapes(),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_card))
+                }
             }
-        } else {
-            // One column on a phone, more on unfolded or landscape screens.
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 320.dp),
-                contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(cards, key = { it.id }) { card ->
-                    CardRow(
-                        card = card,
-                        active = card.id == activeId,
-                        busy = card.id == busyCardId,
-                        isDefault = card.id == defaultId,
-                        swipeMenuOpen = card.id == swipedCardId,
-                        onSwipeMenuOpenChange = { open ->
-                            if (open) swipedCardId = card.id else if (swipedCardId == card.id) swipedCardId = null
-                        },
-                        onToggleActive = { onToggleActive(card.id) },
-                        onToggleDefault = { onToggleDefault(card.id) },
-                        onEdit = { onEditCard(card.id) },
-                        swipeActionsEnabled = managementEnabled,
-                        modifier = Modifier.animateItem(),
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // The current emulation state, spotlighted the way stock apps feature one card.
+            EmulationStatusCard(
+                activeCard = cards.find { it.id == activeId },
+                busy = busyCardId != null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            if (cards.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.card_tip),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
+                }
+            } else {
+                // One column on a phone, more on unfolded or landscape screens.
+                LazyVerticalGrid(
+                    modifier = Modifier.fillMaxSize(),
+                    columns = GridCells.Adaptive(minSize = 320.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(cards, key = { it.id }) { card ->
+                        CardRow(
+                            card = card,
+                            active = card.id == activeId,
+                            busy = card.id == busyCardId,
+                            isDefault = card.id == defaultId,
+                            swipeMenuOpen = card.id == swipedCardId,
+                            onSwipeMenuOpenChange = { open ->
+                                if (open) swipedCardId = card.id else if (swipedCardId == card.id) swipedCardId = null
+                            },
+                            onToggleActive = { onToggleActive(card.id) },
+                            onToggleDefault = { onToggleDefault(card.id) },
+                            onEdit = { onEditCard(card.id) },
+                            swipeActionsEnabled = managementEnabled,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }
@@ -289,6 +302,76 @@ fun CardListScreen(
             },
             onDismiss = { languageDialogOpen = false },
         )
+    }
+}
+
+/** The emulation state at a glance: which card is live, or that nothing is emulated right now. */
+@Composable
+private fun EmulationStatusCard(
+    activeCard: SavedCard?,
+    busy: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val container by animateColorAsState(
+        if (activeCard != null) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
+        effects,
+        label = "statusContainer",
+    )
+    val content by animateColorAsState(
+        if (activeCard != null) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+        effects,
+        label = "statusContent",
+    )
+    val badgeContainer by animateColorAsState(
+        if (activeCard != null) colorScheme.primary else colorScheme.surfaceContainerHighest,
+        effects,
+        label = "statusBadge",
+    )
+    val badgeContent by animateColorAsState(
+        if (activeCard != null) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+        effects,
+        label = "statusBadgeContent",
+    )
+
+    Row(
+        modifier = modifier
+            .background(container, MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(badgeContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = badgeContent,
+                )
+            } else {
+                Icon(painterResource(R.drawable.ic_contactless), contentDescription = null, tint = badgeContent)
+            }
+        }
+        Column {
+            Text(
+                text = activeCard
+                    ?.let { stringResource(R.string.emulation_on, it.name) }
+                    ?: stringResource(R.string.emulation_off),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (activeCard != null) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.emulation_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = content,
+            )
+        }
     }
 }
 

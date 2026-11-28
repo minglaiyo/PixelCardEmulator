@@ -128,6 +128,8 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
     fun setActive(id: String?) {
         activeId = id
         store.saveActiveCardId(id)
+        // The control center tile reads the persisted state, so it needs to hear about switches here too.
+        EmulationTileService.requestUpdate(getApplication())
     }
 
     fun refreshActiveCard() {

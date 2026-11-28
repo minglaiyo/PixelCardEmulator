@@ -51,8 +51,14 @@ android {
         // Dynamic color needs Android 12, so the theme has no static fallback palette.
         minSdk = 35
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.2.0"
+
+        // 64-bit only: every bundled native library (Conscrypt) is filtered down to the two
+        // 64-bit ABIs, so no 32-bit device can install the APK.
+        ndk {
+            abiFilters += setOf("arm64-v8a", "x86_64")
+        }
 
         buildConfigField("boolean", "GITHUB_UPDATE_CHECK", githubUpdateCheck.toString())
     }

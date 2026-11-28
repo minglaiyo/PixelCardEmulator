@@ -130,4 +130,17 @@
     <string name="raw_foreground_activity_required">A foreground activity is required for raw NFC access.</string>
     <string name="raw_app_not_foreground">The app must be in the foreground for raw NFC access.</string>
     <string name="raw_polling_state_failed">NFC polling state change failed with status %1$d.</string>
+
+    <!-- Quick settings tile, so cards can be switched from the control center -->
+    <string name="tile_label">Card emulator</string>
+    <string name="tile_subtitle_off">Emulation off</string>
+    <string name="tile_no_cards">No cards yet</string>
+    <string name="tile_error_title">Couldn’t switch the emulated card</string>
+    <string name="tile_notification_channel">Card emulator tile</string>
+    <string name="tile_notification_channel_description">Errors from the quick settings tile</string>
+
+    <!-- Status card at the top of the card list -->
+    <string name="emulation_on">Emulating %1$s</string>
+    <string name="emulation_off">Emulation off</string>
+    <string name="emulation_hint">Tap a card to start. You can also switch cards from the control center tile.</string>
 </resources>
