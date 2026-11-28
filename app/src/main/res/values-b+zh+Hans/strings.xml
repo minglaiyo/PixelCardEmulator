@@ -3,6 +3,7 @@
 
     <!-- Card list -->
     <string name="cards">卡片</string>
+    <string name="all_cards">全部卡片</string>
     <string name="add_card">添加卡片</string>
     <string name="active">已激活</string>
     <string name="default_card">默认</string>
