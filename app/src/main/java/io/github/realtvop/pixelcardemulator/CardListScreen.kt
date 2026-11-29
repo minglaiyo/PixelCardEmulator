@@ -1,6 +1,7 @@
 package io.github.realtvop.pixelcardemulator
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,14 +34,13 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,16 +48,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,13 +68,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-
-/** Opened from the overflow menu so that people can star the project. */
-private const val GitHubRepoUrl = "https://github.com/realtvop/PixelCardEmulator"
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 
 /** Corners of the grouped list: large on the outside of the group, small between rows. */
 private val GroupOuterCorner = 20.dp
@@ -87,6 +83,10 @@ private val GroupInnerCorner = 4.dp
 /** Keeps rows readable on unfolded and landscape screens. */
 private val ListMaxWidth = 640.dp
 
+/**
+ * The wallet home. Everything that changes global behaviour lives on the Settings screen, so this
+ * screen only deals with cards, the current emulation state, and notices the user must act on.
+ */
 @Composable
 fun CardListScreen(
     cards: List<SavedCard>,
@@ -97,27 +97,17 @@ fun CardListScreen(
     onToggleDefault: (String) -> Unit,
     onAddCard: () -> Unit,
     onEditCard: (String) -> Unit,
-    forceRaw: Boolean = false,
-    onToggleForceRaw: () -> Unit = {},
-    restartDiscoveryAfterSwitch: Boolean = true,
-    onToggleRestartDiscoveryAfterSwitch: () -> Unit = {},
-    language: AppLanguage = AppLanguage.SystemDefault,
-    onLanguageSelected: (AppLanguage) -> Unit = {},
-    showPermissionBanner: Boolean = false,
-    onPermissionBannerClick: () -> Unit = {},
-    automaticPickerEnabled: Boolean = false,
-    onAutomaticPickerClick: () -> Unit = {},
-    updateVersion: String? = null,
-    onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
     onDelete: (String) -> Unit = {},
     onAddToHomeScreen: (SavedCard) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    showPermissionBanner: Boolean = false,
+    onPermissionBannerClick: () -> Unit = {},
+    updateVersion: String? = null,
+    onSkipUpdate: () -> Unit = {},
 ) {
-    var appMenuOpen by remember { mutableStateOf(false) }
-    var languageDialogOpen by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-
-    var menuCardId by remember { mutableStateOf<String?>(null) }
+    var menuCardId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteCardId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -133,86 +123,19 @@ fun CardListScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.cards)) },
+                    title = {
+                        Text(
+                            stringResource(R.string.cards),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
                     actions = {
                         if (managementEnabled) {
-                            Box {
-                                IconButton(onClick = { appMenuOpen = true }) {
-                                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
-                                }
-                                DropdownMenu(expanded = appMenuOpen, onDismissRequest = { appMenuOpen = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.automatic_card_picker)) },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            onAutomaticPickerClick()
-                                        },
-                                        trailingIcon = {
-                                            if (automaticPickerEnabled) {
-                                                Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = stringResource(R.string.enabled),
-                                                )
-                                            } else {
-                                                Text(
-                                                    stringResource(R.string.set_up),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                )
-                                            }
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.raw_nci_mode)) },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            onToggleForceRaw()
-                                        },
-                                        trailingIcon = {
-                                            if (forceRaw) {
-                                                Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = stringResource(R.string.enabled),
-                                                )
-                                            }
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.brief_disconnect_on_card_switch)) },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            onToggleRestartDiscoveryAfterSwitch()
-                                        },
-                                        trailingIcon = {
-                                            if (restartDiscoveryAfterSwitch) {
-                                                Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = stringResource(R.string.enabled),
-                                                )
-                                            }
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.language)) },
-                                        trailingIcon = {
-                                            Text(
-                                                stringResource(language.label),
-                                                style = MaterialTheme.typography.labelLarge,
-                                            )
-                                        },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            languageDialogOpen = true
-                                        },
-                                    )
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.star_on_github)) },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            uriHandler.openUri(GitHubRepoUrl)
-                                        },
-                                    )
-                                }
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    painterResource(R.drawable.ic_settings),
+                                    contentDescription = stringResource(R.string.settings),
+                                )
                             }
                         }
                     },
@@ -230,64 +153,63 @@ fun CardListScreen(
             }
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (cards.isEmpty()) {
-                EmptyWalletState(
-                    onAddCard = onAddCard,
-                    managementEnabled = managementEnabled,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .widthIn(max = ListMaxWidth)
-                        .fillMaxSize(),
-                    // Bottom room so the add button never covers the last row's menu.
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = if (managementEnabled) 96.dp else 16.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    item(key = "status") {
-                        val activeName = cards.find { it.id == activeId }?.name
-                        Text(
-                            text = activeName
-                                ?.let { stringResource(R.string.emulation_on, it) }
-                                ?: stringResource(R.string.emulation_off),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (activeName != null) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 10.dp)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                    itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
-                        val top = if (index == 0) GroupOuterCorner else GroupInnerCorner
-                        val bottom = if (index == cards.lastIndex) GroupOuterCorner else GroupInnerCorner
-                        CardRow(
-                            card = card,
-                            active = card.id == activeId,
-                            busy = card.id == busyCardId,
-                            isDefault = card.id == defaultId,
-                            onToggleActive = { onToggleActive(card.id) },
-                            onOpenMenu = { menuCardId = card.id },
-                            managementEnabled = managementEnabled,
-                            modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
-                        )
-                    }
+        if (cards.isEmpty()) {
+            EmptyWalletState(
+                onAddCard = onAddCard,
+                managementEnabled = managementEnabled,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else {
+            val activeCard = cards.find { it.id == activeId }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                // Bottom room so the add button never covers the last row's menu.
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = if (managementEnabled) 96.dp else 16.dp,
+                ),
+            ) {
+                item(key = "status") {
+                    EmulationStatusCard(
+                        activeCard = activeCard,
+                        busy = activeCard != null && activeCard.id == busyCardId,
+                        managementEnabled = managementEnabled,
+                        onToggleActive = activeCard?.let { card -> { onToggleActive(card.id) } },
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+                item(key = "section") {
+                    SectionHeader(
+                        text = stringResource(R.string.your_cards),
+                        trailing = {
+                            Text(
+                                cards.size.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                }
+                itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                    val top = if (index == 0) GroupOuterCorner else GroupInnerCorner
+                    val bottom = if (index == cards.lastIndex) GroupOuterCorner else GroupInnerCorner
+                    CardRow(
+                        card = card,
+                        active = card.id == activeId,
+                        busy = card.id == busyCardId,
+                        isDefault = card.id == defaultId,
+                        onToggleActive = { onToggleActive(card.id) },
+                        onOpenMenu = { menuCardId = card.id },
+                        managementEnabled = managementEnabled,
+                        modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
+                    )
                 }
             }
         }
@@ -316,20 +238,137 @@ fun CardListScreen(
             )
         }
     }
+}
 
-    if (languageDialogOpen) {
-        LanguageDialog(
-            selected = language,
-            onSelect = {
-                languageDialogOpen = false
-                onLanguageSelected(it)
-            },
-            onDismiss = { languageDialogOpen = false },
+/** Section label used above groups of settings and lists. */
+@Composable
+internal fun SectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .widthIn(max = ListMaxWidth)
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
         )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
 }
 
-/** No cards yet: the tip and, outside the lock-screen picker, the add button. */
+/**
+ * The current emulation state is the most important thing on this screen, so it gets a card of its
+ * own instead of a single line of text. Tapping an active card here stops emulation, just like the
+ * row in the list does.
+ */
+@Composable
+private fun EmulationStatusCard(
+    activeCard: SavedCard?,
+    busy: Boolean,
+    managementEnabled: Boolean,
+    onToggleActive: (() -> Unit)?,
+) {
+    val active = activeCard != null
+    val container = if (active) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val content = if (active) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondary = if (active) {
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(
+        onClick = onToggleActive ?: {},
+        enabled = active && managementEnabled && !busy,
+        modifier = Modifier
+            .widthIn(max = ListMaxWidth)
+            .fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_contactless),
+                    contentDescription = null,
+                    tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = activeCard
+                        ?.let { stringResource(R.string.emulation_on, it.name) }
+                        ?: stringResource(R.string.emulation_off),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                Text(
+                    text = if (activeCard != null) {
+                        maskedUid(activeCard.uid)
+                    } else {
+                        stringResource(R.string.emulation_hint)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = secondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            when {
+                busy -> CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 3.dp,
+                    color = content,
+                )
+                active -> Text(
+                    text = stringResource(R.string.active),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = content,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(content.copy(alpha = 0.14f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** No cards yet: a single illustration, a clear title, and the primary action. */
 @Composable
 private fun EmptyWalletState(
     onAddCard: () -> Unit,
@@ -341,22 +380,42 @@ private fun EmptyWalletState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            painterResource(R.drawable.ic_contactless),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(Modifier.height(16.dp))
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+            )
+            Icon(
+                painterResource(R.drawable.ic_contactless),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(44.dp),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
         Text(
-            text = stringResource(R.string.card_tip),
-            style = MaterialTheme.typography.bodyLarge,
+            text = stringResource(R.string.empty_cards_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.empty_cards_body),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         if (managementEnabled) {
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onAddCard) {
+            FilledTonalButton(onClick = onAddCard) {
                 Icon(
                     Icons.Rounded.Add,
                     contentDescription = null,
@@ -372,9 +431,12 @@ private fun EmptyWalletState(
 @Composable
 private fun PermissionBanner(onClick: () -> Unit) {
     ListItem(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .widthIn(max = ListMaxWidth)
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         leadingContent = {
-            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null)
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null)
         },
         trailingContent = {
             TextButton(onClick = onClick) { Text(stringResource(R.string.set_up)) }
@@ -395,7 +457,10 @@ private fun PermissionBanner(onClick: () -> Unit) {
 @Composable
 private fun UpdateBanner(version: String, onDownload: () -> Unit, onSkip: () -> Unit) {
     ListItem(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .widthIn(max = ListMaxWidth)
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         leadingContent = {
             Icon(painterResource(R.drawable.ic_download), contentDescription = null)
         },
@@ -419,41 +484,6 @@ private fun UpdateBanner(version: String, onDownload: () -> Unit, onSkip: () -> 
     }
 }
 
-/** Choosing a language applies it straight away, which is why there is no confirm button. */
-@Composable
-private fun LanguageDialog(
-    selected: AppLanguage,
-    onSelect: (AppLanguage) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.language)) },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                AppLanguage.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .selectable(
-                                selected = option == selected,
-                                onClick = { onSelect(option) },
-                                role = Role.RadioButton,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = option == selected, onClick = null)
-                        Text(stringResource(option.label), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
 /**
  * One card in the grouped list. In the app, tapping the row turns emulation of that card on or
  * off, so it shows a switch. The lock-screen picker can only select, so it shows a check mark.
@@ -474,8 +504,9 @@ private fun CardRow(
     val secondary = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
     Row(
         modifier = modifier
+            .widthIn(max = ListMaxWidth)
             .fillMaxWidth()
-            .background(if (active) colors.secondaryContainer else colors.surfaceContainer),
+            .background(if (active) colors.secondaryContainer else colors.surfaceContainerLow),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The menu button sits outside this area, so it is a separate target for touch and TalkBack.
@@ -489,16 +520,29 @@ private fun CardRow(
                         Modifier.selectable(selected = active, role = Role.RadioButton, onClick = onToggleActive)
                     },
                 )
-                .heightIn(min = 72.dp)
-                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                .heightIn(min = 76.dp)
+                .padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.ic_contactless), contentDescription = null, tint = secondary)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) colors.primary else colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_contactless),
+                    contentDescription = null,
+                    tint = if (active) colors.onPrimary else colors.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = card.name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -507,13 +551,23 @@ private fun CardRow(
                     text = maskedUid(card.uid),
                     style = MaterialTheme.typography.bodyMedium,
                     color = secondary,
+                    fontFamily = FontFamily.Monospace,
                 )
                 if (isDefault) {
-                    Text(
-                        text = stringResource(R.string.default_card),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (active) content else colors.primary,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = if (active) content else colors.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.default_card),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) content else colors.primary,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -555,18 +609,39 @@ private fun CardActionsSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 8.dp),
         ) {
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Text(
-                    card.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    maskedUid(card.uid),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_contactless),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        card.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        maskedUid(card.uid),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 8.dp))
             fun then(action: () -> Unit): () -> Unit = {
@@ -627,15 +702,12 @@ private fun CardListScreenPreview() {
         CardListScreen(
             cards = MockCards,
             activeId = MockCards[0].id,
+            busyCardId = null,
             defaultId = MockCards[1].id,
             onToggleActive = {},
             onToggleDefault = {},
             onAddCard = {},
             onEditCard = {},
-            forceRaw = false,
-            onToggleForceRaw = {},
-            language = AppLanguage.SystemDefault,
-            onLanguageSelected = {},
             showPermissionBanner = true,
             onPermissionBannerClick = {},
             updateVersion = "0.2.0",
@@ -655,12 +727,6 @@ private fun EmptyCardListScreenPreview() {
             onToggleDefault = {},
             onAddCard = {},
             onEditCard = {},
-            forceRaw = false,
-            onToggleForceRaw = {},
-            language = AppLanguage.SystemDefault,
-            onLanguageSelected = {},
-            showPermissionBanner = false,
-            onPermissionBannerClick = {},
         )
     }
 }
