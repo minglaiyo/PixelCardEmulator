@@ -151,4 +151,24 @@
     <string name="emulation_on">Emulating %1$s</string>
     <string name="emulation_off">Emulation off</string>
     <string name="emulation_hint">Tap a card to start. You can also switch cards from the control center tile.</string>
+
+    <!-- Native-style redesign -->
+    <string name="settings">Settings</string>
+    <string name="your_cards">Your cards</string>
+    <string name="empty_cards_title">No cards yet</string>
+    <string name="empty_cards_body">Add a card to start emulating an NFC UID.</string>
+    <string name="general">General</string>
+    <string name="advanced">Advanced</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="automatic_card_picker_summary">Choose a card when one is read</string>
+    <string name="raw_nci_summary">Experimental controller access</string>
+    <string name="disconnect_summary">Pause NFC for 250 ms on switch</string>
+    <string name="card_details">Card details</string>
+    <string name="uid_length">UID length</string>
+    <string name="scan_a_card">Scan a card</string>
+    <string name="scan_card_hint">Hold it against the back of your phone</string>
+    <string name="or_enter_uid_manually">or enter the UID manually</string>
+    <string name="choose_setup_method">Choose a setup method</string>
+    <string name="copied">Copied to clipboard</string>
 </resources>
